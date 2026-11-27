@@ -1,0 +1,15 @@
+import { useState,useEffect } from 'react'
+import { PageHeader, Card, DemoNotice, EmptyState } from '../components/UI'
+import MapView from '../components/MapView'
+import { demoListings } from '../data/demo'
+import { Search, Clock, MapPin, Utensils, Filter } from 'lucide-react'
+import { api } from '../components/api'
+import { useAuth } from '../context/AuthContext'
+export default function NGODashboard(){
+ const [query,setQuery]=useState('')
+ const [listings,setListings]=useState(demoListings)
+ const {user}=useAuth()
+ useEffect(()=>{if(!user?.demo)api.get('/listings').then(r=>setListings(r.data)).catch(()=>setListings(demoListings))},[user])
+ const filtered=listings.filter(x=>(x.name||x.food_name||'').toLowerCase().includes(query.toLowerCase())||(x.provider||x.provider_name||'').toLowerCase().includes(query.toLowerCase()))
+ return <><PageHeader title="Find surplus food" subtitle="Discover nearby food listings ready to be rescued."/><DemoNotice/><div className="stats-row"><Card className="stat-card"><small>Available listings</small><strong>{listings.length}</strong><span>In your demo area</span></Card><Card className="stat-card"><small>Plates available</small><strong>{listings.reduce((a,x)=>a+(x.plates??x.plates_remaining??0),0)}</strong><span>Across all listings</span></Card><Card className="stat-card"><small>Pickup radius</small><strong>15 km</strong><span>Matching range</span></Card></div><Card className="map-card"><div className="section-heading"><div><h2>Food around you</h2><p className="muted">Provider markers are green</p></div><div className="legend"><span><i className="dot green"/>Providers</span><span><i className="dot orange"/>NGOs</span></div></div><MapView height={380}/></Card><div className="section-heading listings-heading"><h2>Available listings</h2><div className="searchbox"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search food or provider"/></div></div><div className="listing-grid">{filtered.map(x=><Card key={x.id} className="listing-card"><div className="listing-top"><span className="food-tag">{x.veg?'VEG':'NON-VEG'}</span><span className="time-tag"><Clock size={14}/>{x.time}</span></div><h3>{x.name||x.food_name}</h3><p className="muted">{x.provider||x.provider_name}</p><div className="listing-metrics"><span><Utensils size={16}/><b>{x.plates??x.plates_remaining}</b> plates</span><span><MapPin size={16}/>{x.distance}</span></div><div className="pickup-row"><small>Pickup window</small><b>{x.pickup}</b></div><button className="btn-primary full" onClick={async()=>{if(user?.demo){alert('Demo mode: sign in with an account to request this food.');return}const count=prompt('How many plates would you like to request?',String(x.plates??x.plates_remaining));if(!count)return;try{await api.post(`/claims/${x.id}`,{plates:Number(count)});alert('Request sent!');}catch(e){alert(e?.response?.data?.detail||'Could not submit request.')}}}>Request food</button></Card>)}{!filtered.length&&<EmptyState title="No matching food" description="Try a different search term."/>}</div></>
+}
